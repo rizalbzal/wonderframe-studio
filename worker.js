@@ -1,4 +1,4 @@
- 
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -12,6 +12,15 @@ export default {
         }
       });
 
+    const base = (env.SUPABASE_URL || "").replace(/\/$/, "");
+
+    const headers = {
+      "apikey": env.SUPABASE_SECRET_KEY,
+      "Authorization": "Bearer " + env.SUPABASE_SECRET_KEY,
+      "Content-Type": "application/json"
+    };
+
+    // STATUS SERVER
     if (url.pathname === "/api/status") {
       return json({
         app: "WonderFrame Studio",
@@ -26,6 +35,104 @@ export default {
       });
     }
 
+    // DAFTAR ASET + TAUTAN SEMENTARA
+    if (url.pathname === "/api/files" && request.method === "GET") {
+      try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
+          return json({ error: "Supabase belum dikonfigurasi." }, 500);
+        }
+
+        if (
+          !env.UPLOAD_PASSWORD ||
+          request.headers.get("x-upload-password") !== env.UPLOAD_PASSWORD
+        ) {
+          return json({ error: "Password upload salah." }, 401);
+        }
+
+        const listResponse = await fetch(
+          base + "/storage/v1/object/list/wonderframe-assets",
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              prefix: "uploads",
+              limit: 100,
+              offset: 0,
+              sortBy: {
+                column: "created_at",
+                order: "desc"
+              }
+            })
+          }
+        );
+
+        if (!listResponse.ok) {
+          return json({
+            error: "Gagal membaca daftar aset Supabase.",
+            details: (await listResponse.text()).slice(0, 500)
+          }, 502);
+        }
+
+        const objects = await listResponse.json();
+
+        const files = await Promise.all(
+          objects
+            .filter(item => item.name && item.id)
+            .map(async item => {
+              const path = "uploads/" + item.name;
+
+              const signResponse = await fetch(
+                base + "/storage/v1/object/sign/wonderframe-assets/" +
+                path.split("/").map(encodeURIComponent).join("/"),
+                {
+                  method: "POST",
+                  headers,
+                  body: JSON.stringify({ expiresIn: 3600 })
+                }
+              );
+
+              if (!signResponse.ok) {
+                return {
+                  name: item.name,
+                  path,
+                  type: item.metadata?.mimetype || "unknown",
+                  size: item.metadata?.size || 0,
+                  signedUrl: null
+                };
+              }
+
+              const signed = await signResponse.json();
+              const signedUrl = signed.signedURL || null;
+
+              return {
+                name: item.name,
+                path,
+                type: item.metadata?.mimetype || "unknown",
+                size: item.metadata?.size || 0,
+                signedUrl: signedUrl
+                  ? (signedUrl.startsWith("http")
+                      ? signedUrl
+                      : base + "/storage/v1" + signedUrl)
+                  : null
+              };
+            })
+        );
+
+        return json({
+          success: true,
+          count: files.length,
+          files
+        });
+
+      } catch (error) {
+        return json({
+          error: "Gagal membaca aset.",
+          details: error.message
+        }, 500);
+      }
+    }
+
+    // UPLOAD ASET
     if (url.pathname === "/api/upload" && request.method === "POST") {
       try {
         if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
@@ -36,7 +143,9 @@ export default {
           return json({ error: "Upload password belum dikonfigurasi." }, 500);
         }
 
-        if (request.headers.get("x-upload-password") !== env.UPLOAD_PASSWORD) {
+        if (
+          request.headers.get("x-upload-password") !== env.UPLOAD_PASSWORD
+        ) {
           return json({ error: "Password upload salah." }, 401);
         }
 
@@ -69,7 +178,7 @@ export default {
         const path = "uploads/" + crypto.randomUUID() + "-" + safeName;
 
         const uploadUrl =
-          env.SUPABASE_URL.replace(/\/$/, "") +
+          base +
           "/storage/v1/object/wonderframe-assets/" +
           path.split("/").map(encodeURIComponent).join("/");
 
