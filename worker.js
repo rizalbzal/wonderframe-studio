@@ -6,21 +6,26 @@ export default {
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), {
         status,
-        headers: { "Content-Type": "application/json" }
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store"
+        }
       });
 
-    // Status aplikasi
     if (url.pathname === "/api/status") {
       return json({
         app: "WonderFrame Studio",
         status: "online",
-        storage: env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
-          ? "configured"
-          : "not_configured"
+        checks: {
+          supabaseUrl: Boolean(env.SUPABASE_URL),
+          supabaseSecret: Boolean(env.SUPABASE_SECRET_KEY),
+          uploadPassword: Boolean(env.UPLOAD_PASSWORD),
+          publishableKey: Boolean(env.SUPABASE_PUBLISHABLE_KEY),
+          assets: Boolean(env.ASSETS)
+        }
       });
     }
 
-    // Upload gambar dan storyboard PDF
     if (url.pathname === "/api/upload" && request.method === "POST") {
       try {
         if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
@@ -31,9 +36,7 @@ export default {
           return json({ error: "Upload password belum dikonfigurasi." }, 500);
         }
 
-        const password = request.headers.get("x-upload-password");
-
-        if (password !== env.UPLOAD_PASSWORD) {
+        if (request.headers.get("x-upload-password") !== env.UPLOAD_PASSWORD) {
           return json({ error: "Password upload salah." }, 401);
         }
 
@@ -56,20 +59,19 @@ export default {
         }
 
         if (file.size > 50 * 1024 * 1024) {
-          return json({ error: "Ukuran file maksimal 50 MB." }, 400);
+          return json({ error: "Ukuran maksimal 50 MB." }, 400);
         }
 
-        const originalName = file.name
+        const safeName = file.name
           .replace(/[^a-zA-Z0-9._-]/g, "_")
           .slice(-100);
 
-        const objectPath =
-          "uploads/" + crypto.randomUUID() + "-" + originalName;
+        const path = "uploads/" + crypto.randomUUID() + "-" + safeName;
 
         const uploadUrl =
-          env.SUPABASE_URL +
+          env.SUPABASE_URL.replace(/\/$/, "") +
           "/storage/v1/object/wonderframe-assets/" +
-          objectPath.split("/").map(encodeURIComponent).join("/");
+          path.split("/").map(encodeURIComponent).join("/");
 
         const result = await fetch(uploadUrl, {
           method: "POST",
@@ -82,32 +84,28 @@ export default {
           body: file.stream()
         });
 
-        const responseText = await result.text();
-
         if (!result.ok) {
           return json({
-            error: "Upload ke Supabase gagal.",
-            details: responseText.slice(0, 500)
+            error: "Upload Supabase gagal.",
+            details: (await result.text()).slice(0, 500)
           }, 502);
         }
 
         return json({
           success: true,
-          message: "File berhasil disimpan.",
           fileName: file.name,
-          path: objectPath,
+          path,
           bucket: "wonderframe-assets"
         });
 
       } catch (error) {
         return json({
-          error: "Terjadi kesalahan saat upload.",
+          error: "Upload gagal.",
           details: error.message
         }, 500);
       }
     }
 
-    // Halaman website
     return env.ASSETS.fetch(request);
   }
 };
