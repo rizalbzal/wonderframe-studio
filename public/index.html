@@ -14,23 +14,29 @@ header p{color:#aab0c5}
 main{max-width:900px;margin:25px auto;padding:15px}
 .card{background:#1b2235;border:1px solid #343c55;border-radius:15px;padding:22px;margin-bottom:18px}
 h2{margin-top:0}
-label{display:block;margin-top:12px;color:#cbd5e1}
 button{background:#805ad5;color:white;border:0;padding:13px 20px;border-radius:9px;font-size:15px;cursor:pointer}
-input,select,textarea{width:100%;padding:12px;margin:8px 0 12px;background:#101729;color:white;border:1px solid #46506b;border-radius:8px}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;padding:12px;margin:8px 0 16px;background:#101729;color:white;border:1px solid #46506b;border-radius:8px}
 textarea{min-height:100px}
 .status{color:#86efac}
-.format-info{background:#252e46;padding:14px;border-radius:10px;margin:8px 0 16px;color:#c4b5fd}
-.project{background:#252e46;padding:14px;border-radius:10px;margin-top:12px}
+.muted{color:#aab0c5;font-size:13px}
+.upload-area{border:2px dashed #59627f;border-radius:12px;padding:20px;text-align:center;margin:12px 0}
+.file-list{padding:0;list-style:none}
+.file-list li{background:#101729;padding:12px;margin:8px 0;border-radius:8px;overflow-wrap:anywhere}
+.success{color:#86efac}
+.error{color:#fca5a5}
 footer{text-align:center;color:#8991a8;padding:30px}
 </style>
 </head>
 <body>
+
 <header>
 <h1>WonderFrame Studio</h1>
 <p>AI Cartoon & Educational Video Creator</p>
 </header>
 
 <main>
+
 <div class="card">
 <h2>Dashboard</h2>
 <p>Selamat datang di studio produksi video AI.</p>
@@ -41,39 +47,25 @@ footer{text-align:center;color:#8991a8;padding:30px}
 <h2>New Video Project</h2>
 
 <label>Judul proyek</label>
-<input id="judul" placeholder="Contoh: Misteri Kota Kuno">
+<input id="judul" placeholder="Contoh: Max & the Big Why">
 
 <label>Topik video</label>
 <textarea id="topik" placeholder="Ceritakan ide video yang ingin dibuat..."></textarea>
 
-<label>Durasi video</label>
+<label>Durasi</label>
 <select id="durasi">
 <option value="60">60 detik</option>
 <option value="90">90 detik</option>
 <option value="120">120 detik</option>
-<option value="180">3 menit</option>
 <option value="300">5 menit</option>
-<option value="600">10 menit</option>
+<option value="420">7 menit</option>
 </select>
-
-<label>Ukuran / Format Video</label>
-<select id="format" onchange="ubahFormat()">
-<option value="9:16">Vertikal 9:16 - YouTube Shorts, TikTok, Reels</option>
-<option value="16:9">Horizontal 16:9 - YouTube Video Biasa</option>
-</select>
-
-<div class="format-info" id="formatInfo">
-Resolusi target: 1080 × 1920 pixel
-<br>Format vertikal untuk Shorts dan Reels.
-</div>
 
 <label>Gaya visual</label>
 <select id="gaya">
 <option>3D Cinematic Cartoon</option>
 <option>3D Educational Animation</option>
 <option>3D Mystery Cartoon</option>
-<option>3D Historical Animation</option>
-<option>3D Family Animation</option>
 </select>
 
 <button onclick="buatProyek()">Buat Proyek</button>
@@ -81,68 +73,171 @@ Resolusi target: 1080 × 1920 pixel
 </div>
 
 <div class="card">
+<h2>Upload Project Assets</h2>
+<p class="muted">Unggah gambar karakter, gambar adegan, dan storyboard PDF ke penyimpanan pribadi WonderFrame Studio.</p>
+
+<label>Password upload</label>
+<input id="uploadPassword" type="password" placeholder="Masukkan password upload">
+
+<label>Pilih gambar dan PDF</label>
+<div class="upload-area">
+<input
+id="files"
+type="file"
+multiple
+accept="image/jpeg,image/png,image/webp,application/pdf">
+<p class="muted">Format: JPG, PNG, WEBP, PDF. Maksimal 50 MB per file.</p>
+</div>
+
+<button id="uploadButton" onclick="uploadFiles()">Upload Semua File</button>
+
+<p id="uploadStatus" class="muted">Belum ada proses upload.</p>
+<ul id="fileList" class="file-list"></ul>
+</div>
+
+<div class="card">
 <h2>Video Projects</h2>
-<div id="daftar">
-<p>Belum ada proyek dibuat.</p>
+<p>Daftar proyek akan tersedia di sini.</p>
 </div>
-</div>
+
 </main>
 
 <footer>WonderFrame Studio © 2026</footer>
 
 <script>
+const statusEl = document.getElementById("status");
+
 fetch("/api/status")
-.then(r=>r.json())
-.then(d=>document.getElementById("status").textContent="Server: "+d.status)
-.catch(()=>document.getElementById("status").textContent="Server belum terhubung");
+.then(r => r.json())
+.then(d => {
+  if (d.checks) {
+    const ready = Object.values(d.checks).every(Boolean);
+    statusEl.textContent = ready
+      ? "Server online • Supabase terhubung"
+      : "Server online • Periksa konfigurasi";
+  } else {
+    statusEl.textContent = "Server: " + d.status;
+  }
+})
+.catch(() => {
+  statusEl.textContent = "Server belum terhubung";
+});
 
-function ubahFormat(){
-const format=document.getElementById("format").value;
-const info=document.getElementById("formatInfo");
+function buatProyek() {
+  const judul = document.getElementById("judul").value.trim();
+  const topik = document.getElementById("topik").value.trim();
 
-if(format==="9:16"){
-info.innerHTML="Resolusi target: 1080 × 1920 pixel<br>Format vertikal untuk YouTube Shorts, TikTok dan Reels.";
-}else{
-info.innerHTML="Resolusi target: 1920 × 1080 pixel<br>Format horizontal untuk YouTube Video Biasa.";
+  if (!judul || !topik) {
+    alert("Isi judul dan topik terlebih dahulu.");
+    return;
+  }
+
+  document.getElementById("hasil").textContent =
+    "Ide proyek siap: " + judul +
+    ". Fitur produksi video akan dikembangkan berikutnya.";
 }
-}
 
-function buatProyek(){
-const judul=document.getElementById("judul").value.trim();
-const topik=document.getElementById("topik").value.trim();
-const durasi=document.getElementById("durasi").value;
-const format=document.getElementById("format").value;
-const gaya=document.getElementById("gaya").value;
+async function uploadFiles() {
+  const password = document.getElementById("uploadPassword").value;
+  const files = document.getElementById("files").files;
+  const button = document.getElementById("uploadButton");
+  const status = document.getElementById("uploadStatus");
+  const list = document.getElementById("fileList");
 
-if(!judul||!topik){
-alert("Isi judul dan topik terlebih dahulu.");
-return;
-}
+  if (!password) {
+    alert("Masukkan password upload.");
+    return;
+  }
 
-const resolusi=format==="9:16"?"1080 × 1920":"1920 × 1080";
+  if (!files.length) {
+    alert("Pilih gambar atau PDF terlebih dahulu.");
+    return;
+  }
 
-const project=document.createElement("div");
-project.className="project";
+  const allowed = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf"
+  ];
 
-const title=document.createElement("strong");
-title.textContent=judul;
+  for (const file of files) {
+    if (!allowed.includes(file.type)) {
+      alert("Format tidak didukung: " + file.name);
+      return;
+    }
 
-const details=document.createElement("p");
-details.textContent="Durasi: "+durasi+" detik | Format: "+format+" | Resolusi: "+resolusi+" | Gaya: "+gaya;
+    if (file.size > 50 * 1024 * 1024) {
+      alert("File melebihi 50 MB: " + file.name);
+      return;
+    }
+  }
 
-const topic=document.createElement("p");
-topic.textContent="Topik: "+topik;
+  button.disabled = true;
+  list.innerHTML = "";
+  let berhasil = 0;
+  let gagal = 0;
 
-project.append(title,details,topic);
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
 
-const daftar=document.getElementById("daftar");
-if(daftar.querySelector("p")){
-daftar.innerHTML="";
-}
-daftar.prepend(project);
+      status.textContent =
+        "Mengunggah " + (i + 1) + " dari " + files.length +
+        ": " + file.name;
 
-document.getElementById("hasil").textContent="Proyek berhasil ditambahkan ke daftar proyek.";
+      const form = new FormData();
+      form.append("file", file);
+
+      try {
+        const response = await fetch("/api/upload", {
+          method: "POST",
+          headers: {
+            "x-upload-password": password
+          },
+          body: form
+        });
+
+        const result = await response.json();
+        const item = document.createElement("li");
+
+        if (response.ok && result.success) {
+          berhasil++;
+          item.className = "success";
+          item.textContent = "✓ " + file.name +
+            " — berhasil disimpan";
+        } else {
+          gagal++;
+          item.className = "error";
+          item.textContent = "✕ " + file.name +
+            " — " + (result.error || "Upload gagal");
+        }
+
+        list.appendChild(item);
+
+      } catch (error) {
+        gagal++;
+        const item = document.createElement("li");
+        item.className = "error";
+        item.textContent = "✕ " + file.name +
+          " — " + error.message;
+        list.appendChild(item);
+      }
+    }
+
+    status.textContent =
+      "Selesai. Berhasil: " + berhasil +
+      " | Gagal: " + gagal;
+
+    if (berhasil > 0) {
+      document.getElementById("files").value = "";
+    }
+
+  } finally {
+    button.disabled = false;
+  }
 }
 </script>
+
 </body>
 </html>
