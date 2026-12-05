@@ -18,7 +18,7 @@ h2{margin-top:0}
 button{background:#805ad5;color:white;border:0;padding:13px 20px;border-radius:9px;font-size:15px;cursor:pointer;margin:5px 4px 5px 0}
 button:disabled{opacity:.5;cursor:not-allowed}
 input,select,textarea{width:100%;padding:12px;margin:8px 0 16px;background:#101729;color:white;border:1px solid #46506b;border-radius:8px}
-textarea{min-height:100px}
+textarea{min-height:120px;line-height:1.5}
 .status{color:#86efac}
 .muted{font-size:13px}
 .upload-area{border:2px dashed #59627f;border-radius:12px;padding:20px;text-align:center;margin:12px 0}
@@ -31,10 +31,10 @@ textarea{min-height:100px}
 .asset-item img{width:100%;height:140px;object-fit:contain;border-radius:7px;background:#080b14}
 .asset-name{overflow-wrap:anywhere;font-size:13px}
 .asset-item a{color:#c4b5fd}
-.scene{background:#101729;border:1px solid #46506b;border-radius:10px;padding:15px;margin:12px 0}
+.scene{background:#101729;border:1px solid #62548b;border-radius:10px;padding:18px;margin:15px 0}
 .scene h3{color:#c4b5fd;margin-top:0}
-.scene img{width:100%;max-height:220px;object-fit:contain;background:#080b14;border-radius:8px;margin-top:8px}
-.scene textarea{min-height:130px}
+.scene img{width:100%;max-height:240px;object-fit:contain;background:#080b14;border-radius:8px;margin-top:8px}
+.scene textarea{min-height:180px}
 .notice{background:#292541;border:1px solid #62548b;padding:12px;border-radius:8px;color:#ddd6fe}
 footer{text-align:center;color:#8991a8;padding:30px}
 </style>
@@ -101,20 +101,21 @@ footer{text-align:center;color:#8991a8;padding:30px}
 
 <div class="card">
 <h2>Storyboard Processor</h2>
-<p class="muted">Baca storyboard PDF, siapkan adegan, dan hubungkan gambar untuk setiap scene.</p>
-<div class="notice">Pastikan daftar aset sudah dimuat dan password upload sudah diisi.</div>
+<p class="muted">Baca storyboard PDF, pisahkan adegan, dan hubungkan gambar untuk setiap Scene.</p>
+<div class="notice">Muat daftar aset terlebih dahulu. Password upload diperlukan untuk membaca aset pribadi.</div>
 <label>Pilih storyboard PDF</label>
 <select id="storyboardFile">
 <option value="">Muat daftar aset terlebih dahulu</option>
 </select>
 <button id="readStoryboardButton" onclick="readStoryboard()">Baca Storyboard PDF</button>
+<button onclick="restoreStoryboard()">Pulihkan Edit Terakhir</button>
 <p id="storyboardStatus" class="muted">Belum ada storyboard yang diproses.</p>
 <div id="storyboardResult"></div>
 </div>
 
 <div class="card">
 <h2>Video Projects</h2>
-<p>Daftar proyek dan proses rendering video akan dikembangkan pada tahap berikutnya.</p>
+<p>Editor storyboard sudah tersedia. Penyimpanan proyek ke server dan rendering animasi MP4 merupakan tahap pengembangan berikutnya.</p>
 </div>
 
 </main>
@@ -153,8 +154,7 @@ function buatProyek() {
   }
 
   document.getElementById("hasil").textContent =
-    "Ide proyek siap: " + judul +
-    ". Lanjutkan dengan membaca storyboard.";
+    "Ide proyek siap: " + judul + ". Lanjutkan dengan membaca storyboard.";
 }
 
 async function uploadFiles() {
@@ -168,7 +168,6 @@ async function uploadFiles() {
     alert("Masukkan password upload.");
     return;
   }
-
   if (!files.length) {
     alert("Pilih gambar atau PDF terlebih dahulu.");
     return;
@@ -195,8 +194,7 @@ async function uploadFiles() {
   try {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      status.textContent =
-        "Mengunggah " + (i + 1) + " dari " + files.length + ": " + file.name;
+      status.textContent = "Mengunggah " + (i + 1) + " dari " + files.length + ": " + file.name;
 
       const form = new FormData();
       form.append("file", file);
@@ -207,7 +205,6 @@ async function uploadFiles() {
           headers: {"x-upload-password": password},
           body: form
         });
-
         const result = await response.json();
         const item = document.createElement("li");
 
@@ -231,7 +228,6 @@ async function uploadFiles() {
     }
 
     status.textContent = "Selesai. Berhasil: " + berhasil + " | Gagal: " + gagal;
-
     if (berhasil > 0) {
       document.getElementById("files").value = "";
       await loadAssets();
@@ -258,7 +254,6 @@ async function loadAssets() {
     const response = await fetch("/api/files", {
       headers: {"x-upload-password": password}
     });
-
     const result = await response.json();
 
     if (!response.ok || !result.success) {
@@ -267,7 +262,6 @@ async function loadAssets() {
 
     cachedAssets = result.files || [];
     status.textContent = "Ditemukan " + result.count + " file.";
-
     updateStoryboardChoices();
 
     if (!cachedAssets.length) {
@@ -307,7 +301,6 @@ async function loadAssets() {
         link.textContent = "Buka file";
         item.appendChild(link);
       }
-
       list.appendChild(item);
     }
   } catch (error) {
@@ -318,8 +311,7 @@ async function loadAssets() {
 function isImage(file) {
   const type = (file.type || "").toLowerCase();
   const name = (file.name || "").toLowerCase();
-  return type.startsWith("image/") ||
-    /\.(jpg|jpeg|png|webp)$/i.test(name);
+  return type.startsWith("image/") || /\.(jpg|jpeg|png|webp)$/i.test(name);
 }
 
 function isPdf(file) {
@@ -340,10 +332,29 @@ function updateStoryboardChoices() {
   }
 
   select.add(new Option("Pilih storyboard PDF", ""));
-
   pdfs.forEach((file, index) => {
     select.add(new Option(file.name, String(index)));
   });
+}
+
+/* Membaca teks PDF dengan mempertahankan pemisah baris berdasarkan posisi teks. */
+async function readPdfPage(page) {
+  const content = await page.getTextContent();
+  const lines = new Map();
+
+  for (const item of content.items) {
+    if (!item.str || !item.str.trim()) continue;
+
+    const y = Math.round(item.transform[5]);
+    if (!lines.has(y)) lines.set(y, []);
+    lines.get(y).push(item.str);
+  }
+
+  return [...lines.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(entry => entry[1].join(" ").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
 }
 
 async function readStoryboard() {
@@ -372,19 +383,17 @@ async function readStoryboard() {
   }
 
   button.disabled = true;
-  status.textContent = "Sedang membaca isi storyboard PDF...";
+  status.textContent = "Sedang membaca storyboard PDF...";
   result.replaceChildren();
 
   try {
     const pdf = await pdfjsLib.getDocument(fileUrl).promise;
-    let pages = [];
+    const pages = [];
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       status.textContent = "Membaca halaman " + pageNumber + " dari " + pdf.numPages + "...";
       const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      const text = content.items.map(item => item.str).join(" ");
-      pages.push(text);
+      pages.push(await readPdfPage(page));
     }
 
     const fullText = pages.join("\n\n");
@@ -392,9 +401,8 @@ async function readStoryboard() {
 
     renderScenes();
 
-    status.textContent =
-      "PDF berhasil dibaca: " + pdf.numPages +
-      " halaman. " + sceneData.length + " scene disiapkan.";
+    status.textContent = "PDF berhasil dibaca: " + pdf.numPages +
+      " halaman. " + sceneData.length + " Scene disiapkan.";
   } catch (error) {
     status.textContent = "Gagal membaca PDF: " + error.message +
       ". Periksa koneksi dan izin akses file.";
@@ -403,28 +411,66 @@ async function readStoryboard() {
   }
 }
 
+/* Memisahkan Scene berdasarkan judul, termasuk jika PDF memecah baris judul. */
 function splitIntoScenes(pages, fullText) {
-  const normalized = fullText.replace(/\r/g, "\n");
-  const matches = [...normalized.matchAll(
-    /(?:^|\n)\s*(?:scene|adegan)\s*(\d+)\s*[:\-–.]?\s*/gim
-  )];
+  const normalized = fullText
+    .replace(/\r/g, "\n")
+    .replace(/[ \t]+/g, " ");
 
-  if (matches.length > 0) {
+  const pattern = /(?:^|\n)\s*(?:scene|adegan)\s*(\d{1,2})\s*(?:[:\-–—.]?\s*)/gim;
+  const matches = [...normalized.matchAll(pattern)];
+
+  if (matches.length > 1) {
     const scenes = [];
 
     for (let i = 0; i < matches.length; i++) {
+      const number = Number(matches[i][1]);
+      if (number < 1 || number > 20) continue;
+
       const start = matches[i].index + matches[i][0].length;
       const end = i + 1 < matches.length ? matches[i + 1].index : normalized.length;
-      const number = Number(matches[i][1]);
+      let text = normalized.slice(start, end).trim();
 
-      scenes.push({
-        number: number,
-        title: "Scene " + number,
-        text: normalized.slice(start, end).trim()
-      });
+      if (text) {
+        scenes.push({
+          number,
+          title: "Scene " + number,
+          text
+        });
+      }
     }
 
-    return scenes;
+    if (scenes.length > 1) return scenes;
+  }
+
+  /* Cadangan: judul Scene mungkin berada di tengah baris hasil ekstraksi PDF. */
+  const inlinePattern = /\b(?:scene|adegan)\s*(\d{1,2})\s*(?:[:\-–—.]?\s*)/gim;
+  const inlineMatches = [...normalized.matchAll(inlinePattern)];
+
+  if (inlineMatches.length > 1) {
+    const scenes = [];
+
+    for (let i = 0; i < inlineMatches.length; i++) {
+      const number = Number(inlineMatches[i][1]);
+      if (number < 1 || number > 20) continue;
+
+      const start = inlineMatches[i].index + inlineMatches[i][0].length;
+      const end = i + 1 < inlineMatches.length
+        ? inlineMatches[i + 1].index
+        : normalized.length;
+
+      const text = normalized.slice(start, end).trim();
+
+      if (text) {
+        scenes.push({
+          number,
+          title: "Scene " + number,
+          text
+        });
+      }
+    }
+
+    if (scenes.length > 1) return scenes;
   }
 
   const chunks = pages.filter(p => p.trim().length > 0);
@@ -515,11 +561,82 @@ function renderScenes() {
     result.appendChild(card);
   });
 
-  const saveNote = document.createElement("p");
-  saveNote.className = "notice";
-  saveNote.textContent =
-    "Scene dan pilihan gambar saat ini disiapkan di halaman browser. Penyimpanan proyek permanen dan animasi video akan dibuat pada tahap berikutnya.";
-  result.appendChild(saveNote);
+  const actions = document.createElement("div");
+  actions.className = "scene";
+
+  const saveButton = document.createElement("button");
+  saveButton.textContent = "Simpan Edit di Browser";
+  saveButton.onclick = saveStoryboard;
+  actions.appendChild(saveButton);
+
+  const exportButton = document.createElement("button");
+  exportButton.textContent = "Ekspor Storyboard JSON";
+  exportButton.onclick = exportStoryboard;
+  actions.appendChild(exportButton);
+
+  const note = document.createElement("p");
+  note.className = "notice";
+  note.textContent = "Edit dapat disimpan di browser ini atau diekspor sebagai file JSON. Ini belum membuat animasi atau video MP4.";
+  actions.appendChild(note);
+
+  result.appendChild(actions);
+}
+
+function saveStoryboard() {
+  try {
+    localStorage.setItem("wonderframeStoryboard", JSON.stringify(sceneData));
+    document.getElementById("storyboardStatus").textContent =
+      "Edit storyboard berhasil disimpan di browser ini.";
+  } catch (error) {
+    alert("Tidak dapat menyimpan edit: " + error.message);
+  }
+}
+
+function restoreStoryboard() {
+  try {
+    const saved = localStorage.getItem("wonderframeStoryboard");
+
+    if (!saved) {
+      alert("Belum ada edit storyboard yang tersimpan di browser ini.");
+      return;
+    }
+
+    sceneData = JSON.parse(saved);
+    renderScenes();
+
+    document.getElementById("storyboardStatus").textContent =
+      "Edit storyboard berhasil dipulihkan.";
+  } catch (error) {
+    alert("Gagal memulihkan storyboard: " + error.message);
+  }
+}
+
+function exportStoryboard() {
+  if (!sceneData.length) {
+    alert("Baca storyboard PDF terlebih dahulu.");
+    return;
+  }
+
+  const data = {
+    project: document.getElementById("judul").value || "WonderFrame Project",
+    exportedAt: new Date().toISOString(),
+    scenes: sceneData
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(data, null, 2)],
+    {type: "application/json"}
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "WonderFrame-Storyboard.json";
+  link.click();
+  URL.revokeObjectURL(url);
+
+  document.getElementById("storyboardStatus").textContent =
+    "File storyboard JSON berhasil disiapkan untuk disimpan.";
 }
 </script>
 </body>
