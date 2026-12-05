@@ -5,13 +5,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WonderFrame Studio</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#10131f;color:#fff;font-family:Arial,sans-serif}
 header{padding:22px;background:#191e30;border-bottom:1px solid #30364b}
 h1{margin:0;color:#a78bfa}
 header p{color:#aab0c5}
-main{max-width:900px;margin:25px auto;padding:15px}
+main{max-width:1000px;margin:25px auto;padding:15px}
 .card{background:#1b2235;border:1px solid #343c55;border-radius:15px;padding:22px;margin-bottom:18px}
 h2{margin-top:0}
 button{background:#805ad5;color:white;border:0;padding:13px 20px;border-radius:9px;font-size:15px;cursor:pointer}
@@ -25,11 +26,16 @@ textarea{min-height:100px}
 .file-list li{background:#101729;padding:12px;margin:8px 0;border-radius:8px;overflow-wrap:anywhere}
 .success{color:#86efac}
 .error{color:#fca5a5}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:15px}
+.asset-item{background:#101729;border:1px solid #343c55;border-radius:10px;padding:12px;overflow:hidden}
+.asset-item img{width:100%;height:140px;object-fit:contain;border-radius:7px;background:#080b14}
+.asset-name{overflow-wrap:anywhere;font-size:13px}
+.asset-item a{color:#c4b5fd}
 footer{text-align:center;color:#8991a8;padding:30px}
 </style>
 </head>
-<body>
 
+<body>
 <header>
 <h1>WonderFrame Studio</h1>
 <p>AI Cartoon & Educational Video Creator</p>
@@ -74,25 +80,34 @@ footer{text-align:center;color:#8991a8;padding:30px}
 
 <div class="card">
 <h2>Upload Project Assets</h2>
-<p class="muted">Unggah gambar karakter, gambar adegan, dan storyboard PDF ke penyimpanan pribadi WonderFrame Studio.</p>
+<p class="muted">
+Unggah gambar karakter, gambar adegan, dan storyboard PDF
+ke penyimpanan pribadi WonderFrame Studio.
+</p>
 
 <label>Password upload</label>
 <input id="uploadPassword" type="password" placeholder="Masukkan password upload">
 
 <label>Pilih gambar dan PDF</label>
 <div class="upload-area">
-<input
-id="files"
-type="file"
-multiple
-accept="image/jpeg,image/png,image/webp,application/pdf">
+<input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf">
 <p class="muted">Format: JPG, PNG, WEBP, PDF. Maksimal 50 MB per file.</p>
 </div>
 
 <button id="uploadButton" onclick="uploadFiles()">Upload Semua File</button>
-
 <p id="uploadStatus" class="muted">Belum ada proses upload.</p>
 <ul id="fileList" class="file-list"></ul>
+</div>
+
+<div class="card">
+<h2>Asset Manager</h2>
+<p class="muted">
+Daftar gambar dan storyboard yang tersimpan di Supabase.
+</p>
+
+<button onclick="loadAssets()">Muat Daftar Aset</button>
+<p id="assetStatus" class="muted">Belum dimuat.</p>
+<div id="assetList" class="asset-grid"></div>
 </div>
 
 <div class="card">
@@ -174,7 +189,8 @@ async function uploadFiles() {
   }
 
   button.disabled = true;
-  list.innerHTML = "";
+  list.replaceChildren();
+
   let berhasil = 0;
   let gagal = 0;
 
@@ -183,8 +199,7 @@ async function uploadFiles() {
       const file = files[i];
 
       status.textContent =
-        "Mengunggah " + (i + 1) + " dari " + files.length +
-        ": " + file.name;
+        "Mengunggah " + (i + 1) + " dari files.length: " + file.name;
 
       const form = new FormData();
       form.append("file", file);
@@ -204,13 +219,12 @@ async function uploadFiles() {
         if (response.ok && result.success) {
           berhasil++;
           item.className = "success";
-          item.textContent = "✓ " + file.name +
-            " — berhasil disimpan";
+          item.textContent = "✓ " + file.name + " — berhasil disimpan";
         } else {
           gagal++;
           item.className = "error";
-          item.textContent = "✕ " + file.name +
-            " — " + (result.error || "Upload gagal");
+          item.textContent =
+            "✕ " + file.name + " — " + (result.error || "Upload gagal");
         }
 
         list.appendChild(item);
@@ -219,22 +233,93 @@ async function uploadFiles() {
         gagal++;
         const item = document.createElement("li");
         item.className = "error";
-        item.textContent = "✕ " + file.name +
-          " — " + error.message;
+        item.textContent = "✕ " + file.name + " — " + error.message;
         list.appendChild(item);
       }
     }
 
     status.textContent =
-      "Selesai. Berhasil: " + berhasil +
-      " | Gagal: " + gagal;
+      "Selesai. Berhasil: " + berhasil + " | Gagal: " + gagal;
 
     if (berhasil > 0) {
       document.getElementById("files").value = "";
+      await loadAssets();
     }
 
   } finally {
     button.disabled = false;
+  }
+}
+
+async function loadAssets() {
+  const password = document.getElementById("uploadPassword").value;
+  const status = document.getElementById("assetStatus");
+  const list = document.getElementById("assetList");
+
+  if (!password) {
+    alert("Masukkan password upload terlebih dahulu.");
+    return;
+  }
+
+  status.textContent = "Membaca aset Supabase...";
+  list.replaceChildren();
+
+  try {
+    const response = await fetch("/api/files", {
+      headers: {
+        "x-upload-password": password
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Gagal membaca aset.");
+    }
+
+    status.textContent = "Ditemukan " + result.count + " file.";
+
+    if (result.files.length === 0) {
+      list.textContent = "Belum ada file di folder uploads.";
+      return;
+    }
+
+    for (const file of result.files) {
+      const item = document.createElement("div");
+      item.className = "asset-item";
+
+      const name = document.createElement("p");
+      name.className = "asset-name";
+      name.textContent = file.name;
+      item.appendChild(name);
+
+      const info = document.createElement("p");
+      info.className = "muted";
+      info.textContent =
+        file.type + " • " + (file.size / 1024).toFixed(1) + " KB";
+      item.appendChild(info);
+
+      if (file.signedUrl && file.type.startsWith("image/")) {
+        const img = document.createElement("img");
+        img.src = file.signedUrl;
+        img.alt = file.name;
+        item.appendChild(img);
+      }
+
+      if (file.signedUrl) {
+        const link = document.createElement("a");
+        link.href = file.signedUrl;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "Buka file";
+        item.appendChild(link);
+      }
+
+      list.appendChild(item);
+    }
+
+  } catch (error) {
+    status.textContent = "Gagal: " + error.message;
   }
 }
 </script>
