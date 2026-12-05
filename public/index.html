@@ -5,16 +5,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WonderFrame Studio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#10131f;color:#fff;font-family:Arial,sans-serif}
 header{padding:22px;background:#191e30;border-bottom:1px solid #30364b}
 h1{margin:0;color:#a78bfa}
 header p,.muted{color:#aab0c5}
-main{max-width:1000px;margin:25px auto;padding:15px}
+main{max-width:1100px;margin:25px auto;padding:15px}
 .card{background:#1b2235;border:1px solid #343c55;border-radius:15px;padding:22px;margin-bottom:18px}
 h2{margin-top:0}
-button{background:#805ad5;color:white;border:0;padding:13px 20px;border-radius:9px;font-size:15px;cursor:pointer}
+button{background:#805ad5;color:white;border:0;padding:13px 20px;border-radius:9px;font-size:15px;cursor:pointer;margin:5px 4px 5px 0}
 button:disabled{opacity:.5;cursor:not-allowed}
 input,select,textarea{width:100%;padding:12px;margin:8px 0 16px;background:#101729;color:white;border:1px solid #46506b;border-radius:8px}
 textarea{min-height:100px}
@@ -30,6 +31,11 @@ textarea{min-height:100px}
 .asset-item img{width:100%;height:140px;object-fit:contain;border-radius:7px;background:#080b14}
 .asset-name{overflow-wrap:anywhere;font-size:13px}
 .asset-item a{color:#c4b5fd}
+.scene{background:#101729;border:1px solid #46506b;border-radius:10px;padding:15px;margin:12px 0}
+.scene h3{color:#c4b5fd;margin-top:0}
+.scene img{width:100%;max-height:220px;object-fit:contain;background:#080b14;border-radius:8px;margin-top:8px}
+.scene textarea{min-height:130px}
+.notice{background:#292541;border:1px solid #62548b;padding:12px;border-radius:8px;color:#ddd6fe}
 footer{text-align:center;color:#8991a8;padding:30px}
 </style>
 </head>
@@ -38,8 +44,8 @@ footer{text-align:center;color:#8991a8;padding:30px}
 <h1>WonderFrame Studio</h1>
 <p>AI Cartoon & Educational Video Creator</p>
 </header>
-
 <main>
+
 <div class="card">
 <h2>Dashboard</h2>
 <p>Selamat datang di studio produksi video AI.</p>
@@ -50,26 +56,22 @@ footer{text-align:center;color:#8991a8;padding:30px}
 <h2>New Video Project</h2>
 <label>Judul proyek</label>
 <input id="judul" placeholder="Max & the Big Why">
-
 <label>Topik video</label>
 <textarea id="topik" placeholder="Ceritakan ide video yang ingin dibuat..."></textarea>
-
 <label>Durasi</label>
 <select id="durasi">
 <option value="60">60 detik</option>
 <option value="90">90 detik</option>
 <option value="120">120 detik</option>
 <option value="300">5 menit</option>
-<option value="420">7 menit</option>
+<option value="420" selected>7 menit</option>
 </select>
-
 <label>Gaya visual</label>
 <select id="gaya">
 <option>3D Cinematic Cartoon</option>
 <option>3D Educational Animation</option>
 <option>3D Mystery Cartoon</option>
 </select>
-
 <button onclick="buatProyek()">Buat Proyek</button>
 <p id="hasil"></p>
 </div>
@@ -77,16 +79,13 @@ footer{text-align:center;color:#8991a8;padding:30px}
 <div class="card">
 <h2>Upload Project Assets</h2>
 <p class="muted">Unggah gambar karakter, gambar adegan, dan storyboard PDF ke penyimpanan pribadi.</p>
-
 <label>Password upload</label>
 <input id="uploadPassword" type="password" placeholder="Masukkan password upload">
-
 <label>Pilih gambar dan PDF</label>
 <div class="upload-area">
 <input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf">
 <p class="muted">JPG, PNG, WEBP, PDF. Maksimal 50 MB per file.</p>
 </div>
-
 <button id="uploadButton" onclick="uploadFiles()">Upload Semua File</button>
 <p id="uploadStatus" class="muted">Belum ada proses upload.</p>
 <ul id="fileList" class="file-list"></ul>
@@ -101,14 +100,30 @@ footer{text-align:center;color:#8991a8;padding:30px}
 </div>
 
 <div class="card">
-<h2>Video Projects</h2>
-<p>Daftar proyek akan tersedia di sini.</p>
+<h2>Storyboard Processor</h2>
+<p class="muted">Baca storyboard PDF, siapkan adegan, dan hubungkan gambar untuk setiap scene.</p>
+<div class="notice">Pastikan daftar aset sudah dimuat dan password upload sudah diisi.</div>
+<label>Pilih storyboard PDF</label>
+<select id="storyboardFile">
+<option value="">Muat daftar aset terlebih dahulu</option>
+</select>
+<button id="readStoryboardButton" onclick="readStoryboard()">Baca Storyboard PDF</button>
+<p id="storyboardStatus" class="muted">Belum ada storyboard yang diproses.</p>
+<div id="storyboardResult"></div>
 </div>
-</main>
 
+<div class="card">
+<h2>Video Projects</h2>
+<p>Daftar proyek dan proses rendering video akan dikembangkan pada tahap berikutnya.</p>
+</div>
+
+</main>
 <footer>WonderFrame Studio © 2026</footer>
 
 <script>
+let cachedAssets = [];
+let sceneData = [];
+
 const statusEl = document.getElementById("status");
 
 fetch("/api/status")
@@ -123,6 +138,11 @@ fetch("/api/status")
   statusEl.textContent = "Server belum terhubung";
 });
 
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
 function buatProyek() {
   const judul = document.getElementById("judul").value.trim();
   const topik = document.getElementById("topik").value.trim();
@@ -134,7 +154,7 @@ function buatProyek() {
 
   document.getElementById("hasil").textContent =
     "Ide proyek siap: " + judul +
-    ". Fitur produksi video akan dikembangkan berikutnya.";
+    ". Lanjutkan dengan membaca storyboard.";
 }
 
 async function uploadFiles() {
@@ -211,6 +231,7 @@ async function uploadFiles() {
     }
 
     status.textContent = "Selesai. Berhasil: " + berhasil + " | Gagal: " + gagal;
+
     if (berhasil > 0) {
       document.getElementById("files").value = "";
       await loadAssets();
@@ -239,18 +260,22 @@ async function loadAssets() {
     });
 
     const result = await response.json();
+
     if (!response.ok || !result.success) {
       throw new Error(result.error || "Gagal membaca aset.");
     }
 
+    cachedAssets = result.files || [];
     status.textContent = "Ditemukan " + result.count + " file.";
 
-    if (!result.files.length) {
+    updateStoryboardChoices();
+
+    if (!cachedAssets.length) {
       list.textContent = "Belum ada file di folder uploads.";
       return;
     }
 
-    for (const file of result.files) {
+    for (const file of cachedAssets) {
       const item = document.createElement("div");
       item.className = "asset-item";
 
@@ -261,19 +286,22 @@ async function loadAssets() {
 
       const info = document.createElement("p");
       info.className = "muted";
-      info.textContent = file.type + " • " + (file.size / 1024).toFixed(1) + " KB";
+      info.textContent = (file.type || "File") + " • " +
+        ((file.size || 0) / 1024).toFixed(1) + " KB";
       item.appendChild(info);
 
-      if (file.signedUrl && file.type.startsWith("image/")) {
+      const fileUrl = file.url || file.signedUrl;
+
+      if (fileUrl && isImage(file)) {
         const img = document.createElement("img");
-        img.src = file.signedUrl;
+        img.src = fileUrl;
         img.alt = file.name;
         item.appendChild(img);
       }
 
-      if (file.signedUrl) {
+      if (fileUrl) {
         const link = document.createElement("a");
-        link.href = file.signedUrl;
+        link.href = fileUrl;
         link.target = "_blank";
         link.rel = "noopener";
         link.textContent = "Buka file";
@@ -285,6 +313,213 @@ async function loadAssets() {
   } catch (error) {
     status.textContent = "Gagal: " + error.message;
   }
+}
+
+function isImage(file) {
+  const type = (file.type || "").toLowerCase();
+  const name = (file.name || "").toLowerCase();
+  return type.startsWith("image/") ||
+    /\.(jpg|jpeg|png|webp)$/i.test(name);
+}
+
+function isPdf(file) {
+  const type = (file.type || "").toLowerCase();
+  const name = (file.name || "").toLowerCase();
+  return type.includes("pdf") || name.endsWith(".pdf");
+}
+
+function updateStoryboardChoices() {
+  const select = document.getElementById("storyboardFile");
+  select.replaceChildren();
+
+  const pdfs = cachedAssets.filter(isPdf);
+
+  if (!pdfs.length) {
+    select.add(new Option("Storyboard PDF tidak ditemukan", ""));
+    return;
+  }
+
+  select.add(new Option("Pilih storyboard PDF", ""));
+
+  pdfs.forEach((file, index) => {
+    select.add(new Option(file.name, String(index)));
+  });
+}
+
+async function readStoryboard() {
+  const select = document.getElementById("storyboardFile");
+  const status = document.getElementById("storyboardStatus");
+  const result = document.getElementById("storyboardResult");
+  const button = document.getElementById("readStoryboardButton");
+
+  if (!window.pdfjsLib) {
+    status.textContent = "Library pembaca PDF gagal dimuat. Periksa koneksi internet.";
+    return;
+  }
+
+  if (select.value === "") {
+    alert("Pilih storyboard PDF terlebih dahulu.");
+    return;
+  }
+
+  const pdfs = cachedAssets.filter(isPdf);
+  const file = pdfs[Number(select.value)];
+  const fileUrl = file && (file.url || file.signedUrl);
+
+  if (!fileUrl) {
+    status.textContent = "Alamat PDF tidak tersedia. Muat ulang daftar aset.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Sedang membaca isi storyboard PDF...";
+  result.replaceChildren();
+
+  try {
+    const pdf = await pdfjsLib.getDocument(fileUrl).promise;
+    let pages = [];
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      status.textContent = "Membaca halaman " + pageNumber + " dari " + pdf.numPages + "...";
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = content.items.map(item => item.str).join(" ");
+      pages.push(text);
+    }
+
+    const fullText = pages.join("\n\n");
+    sceneData = splitIntoScenes(pages, fullText);
+
+    renderScenes();
+
+    status.textContent =
+      "PDF berhasil dibaca: " + pdf.numPages +
+      " halaman. " + sceneData.length + " scene disiapkan.";
+  } catch (error) {
+    status.textContent = "Gagal membaca PDF: " + error.message +
+      ". Periksa koneksi dan izin akses file.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function splitIntoScenes(pages, fullText) {
+  const normalized = fullText.replace(/\r/g, "\n");
+  const matches = [...normalized.matchAll(
+    /(?:^|\n)\s*(?:scene|adegan)\s*(\d+)\s*[:\-–.]?\s*/gim
+  )];
+
+  if (matches.length > 0) {
+    const scenes = [];
+
+    for (let i = 0; i < matches.length; i++) {
+      const start = matches[i].index + matches[i][0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index : normalized.length;
+      const number = Number(matches[i][1]);
+
+      scenes.push({
+        number: number,
+        title: "Scene " + number,
+        text: normalized.slice(start, end).trim()
+      });
+    }
+
+    return scenes;
+  }
+
+  const chunks = pages.filter(p => p.trim().length > 0);
+
+  if (chunks.length === 8) {
+    return chunks.map((text, index) => ({
+      number: index + 1,
+      title: "Scene " + (index + 1),
+      text: text.trim()
+    }));
+  }
+
+  return [{
+    number: 1,
+    title: "Storyboard - Teks lengkap",
+    text: normalized.trim()
+  }];
+}
+
+function renderScenes() {
+  const result = document.getElementById("storyboardResult");
+  result.replaceChildren();
+
+  if (!sceneData.length) {
+    result.textContent = "Tidak ada teks yang berhasil dibaca dari PDF.";
+    return;
+  }
+
+  const images = cachedAssets.filter(isImage);
+
+  sceneData.forEach((scene, index) => {
+    const card = document.createElement("div");
+    card.className = "scene";
+
+    const heading = document.createElement("h3");
+    heading.textContent = scene.title;
+    card.appendChild(heading);
+
+    const label = document.createElement("label");
+    label.textContent = "Deskripsi / isi adegan";
+    card.appendChild(label);
+
+    const textarea = document.createElement("textarea");
+    textarea.value = scene.text;
+    textarea.addEventListener("input", () => {
+      scene.text = textarea.value;
+    });
+    card.appendChild(textarea);
+
+    const imageLabel = document.createElement("label");
+    imageLabel.textContent = "Hubungkan gambar adegan";
+    card.appendChild(imageLabel);
+
+    const imageSelect = document.createElement("select");
+    imageSelect.add(new Option("Belum memilih gambar", ""));
+
+    images.forEach((image, imageIndex) => {
+      imageSelect.add(new Option(image.name, String(imageIndex)));
+    });
+
+    card.appendChild(imageSelect);
+
+    const preview = document.createElement("div");
+    card.appendChild(preview);
+
+    imageSelect.addEventListener("change", () => {
+      preview.replaceChildren();
+
+      if (imageSelect.value === "") {
+        scene.image = null;
+        return;
+      }
+
+      const chosen = images[Number(imageSelect.value)];
+      scene.image = chosen ? chosen.name : null;
+
+      if (chosen) {
+        const url = chosen.url || chosen.signedUrl;
+        if (url) {
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = chosen.name;
+          preview.appendChild(img);
+        }
+      }
+    });
+
+    result.appendChild(card);
+  });
+
+  const saveNote = document.createElement("p");
+  saveNote.className = "notice";
+  saveNote.textContent =
+    "Scene dan pilihan gambar saat ini disiapkan di halaman browser. Penyimpanan proyek permanen dan animasi video akan dibuat pada tahap berikutnya.";
+  result.appendChild(saveNote);
 }
 </script>
 </body>
