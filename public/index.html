@@ -5,13 +5,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WonderFrame Studio</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#10131f;color:#fff;font-family:Arial,sans-serif}
 header{padding:22px;background:#191e30;border-bottom:1px solid #30364b}
 h1{margin:0;color:#a78bfa}
-header p{color:#aab0c5}
+header p,.muted{color:#aab0c5}
 main{max-width:1000px;margin:25px auto;padding:15px}
 .card{background:#1b2235;border:1px solid #343c55;border-radius:15px;padding:22px;margin-bottom:18px}
 h2{margin-top:0}
@@ -20,7 +19,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 input,select,textarea{width:100%;padding:12px;margin:8px 0 16px;background:#101729;color:white;border:1px solid #46506b;border-radius:8px}
 textarea{min-height:100px}
 .status{color:#86efac}
-.muted{color:#aab0c5;font-size:13px}
+.muted{font-size:13px}
 .upload-area{border:2px dashed #59627f;border-radius:12px;padding:20px;text-align:center;margin:12px 0}
 .file-list{padding:0;list-style:none}
 .file-list li{background:#101729;padding:12px;margin:8px 0;border-radius:8px;overflow-wrap:anywhere}
@@ -34,7 +33,6 @@ textarea{min-height:100px}
 footer{text-align:center;color:#8991a8;padding:30px}
 </style>
 </head>
-
 <body>
 <header>
 <h1>WonderFrame Studio</h1>
@@ -42,7 +40,6 @@ footer{text-align:center;color:#8991a8;padding:30px}
 </header>
 
 <main>
-
 <div class="card">
 <h2>Dashboard</h2>
 <p>Selamat datang di studio produksi video AI.</p>
@@ -51,9 +48,8 @@ footer{text-align:center;color:#8991a8;padding:30px}
 
 <div class="card">
 <h2>New Video Project</h2>
-
 <label>Judul proyek</label>
-<input id="judul" placeholder="Contoh: Max & the Big Why">
+<input id="judul" placeholder="Max & the Big Why">
 
 <label>Topik video</label>
 <textarea id="topik" placeholder="Ceritakan ide video yang ingin dibuat..."></textarea>
@@ -80,10 +76,7 @@ footer{text-align:center;color:#8991a8;padding:30px}
 
 <div class="card">
 <h2>Upload Project Assets</h2>
-<p class="muted">
-Unggah gambar karakter, gambar adegan, dan storyboard PDF
-ke penyimpanan pribadi WonderFrame Studio.
-</p>
+<p class="muted">Unggah gambar karakter, gambar adegan, dan storyboard PDF ke penyimpanan pribadi.</p>
 
 <label>Password upload</label>
 <input id="uploadPassword" type="password" placeholder="Masukkan password upload">
@@ -91,7 +84,7 @@ ke penyimpanan pribadi WonderFrame Studio.
 <label>Pilih gambar dan PDF</label>
 <div class="upload-area">
 <input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf">
-<p class="muted">Format: JPG, PNG, WEBP, PDF. Maksimal 50 MB per file.</p>
+<p class="muted">JPG, PNG, WEBP, PDF. Maksimal 50 MB per file.</p>
 </div>
 
 <button id="uploadButton" onclick="uploadFiles()">Upload Semua File</button>
@@ -101,10 +94,7 @@ ke penyimpanan pribadi WonderFrame Studio.
 
 <div class="card">
 <h2>Asset Manager</h2>
-<p class="muted">
-Daftar gambar dan storyboard yang tersimpan di Supabase.
-</p>
-
+<p class="muted">Daftar gambar dan storyboard yang tersimpan di Supabase.</p>
 <button onclick="loadAssets()">Muat Daftar Aset</button>
 <p id="assetStatus" class="muted">Belum dimuat.</p>
 <div id="assetList" class="asset-grid"></div>
@@ -114,7 +104,6 @@ Daftar gambar dan storyboard yang tersimpan di Supabase.
 <h2>Video Projects</h2>
 <p>Daftar proyek akan tersedia di sini.</p>
 </div>
-
 </main>
 
 <footer>WonderFrame Studio © 2026</footer>
@@ -125,14 +114,10 @@ const statusEl = document.getElementById("status");
 fetch("/api/status")
 .then(r => r.json())
 .then(d => {
-  if (d.checks) {
-    const ready = Object.values(d.checks).every(Boolean);
-    statusEl.textContent = ready
-      ? "Server online • Supabase terhubung"
-      : "Server online • Periksa konfigurasi";
-  } else {
-    statusEl.textContent = "Server: " + d.status;
-  }
+  const ready = d.checks && Object.values(d.checks).every(Boolean);
+  statusEl.textContent = ready
+    ? "Server online • Supabase terhubung"
+    : "Server online • Periksa konfigurasi";
 })
 .catch(() => {
   statusEl.textContent = "Server belum terhubung";
@@ -169,19 +154,13 @@ async function uploadFiles() {
     return;
   }
 
-  const allowed = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf"
-  ];
+  const allowed = ["image/jpeg","image/png","image/webp","application/pdf"];
 
   for (const file of files) {
     if (!allowed.includes(file.type)) {
       alert("Format tidak didukung: " + file.name);
       return;
     }
-
     if (file.size > 50 * 1024 * 1024) {
       alert("File melebihi 50 MB: " + file.name);
       return;
@@ -190,16 +169,14 @@ async function uploadFiles() {
 
   button.disabled = true;
   list.replaceChildren();
-
   let berhasil = 0;
   let gagal = 0;
 
   try {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-
       status.textContent =
-        "Mengunggah " + (i + 1) + " dari files.length: " + file.name;
+        "Mengunggah " + (i + 1) + " dari " + files.length + ": " + file.name;
 
       const form = new FormData();
       form.append("file", file);
@@ -207,9 +184,7 @@ async function uploadFiles() {
       try {
         const response = await fetch("/api/upload", {
           method: "POST",
-          headers: {
-            "x-upload-password": password
-          },
+          headers: {"x-upload-password": password},
           body: form
         });
 
@@ -223,12 +198,9 @@ async function uploadFiles() {
         } else {
           gagal++;
           item.className = "error";
-          item.textContent =
-            "✕ " + file.name + " — " + (result.error || "Upload gagal");
+          item.textContent = "✕ " + file.name + " — " + (result.error || "Upload gagal");
         }
-
         list.appendChild(item);
-
       } catch (error) {
         gagal++;
         const item = document.createElement("li");
@@ -238,14 +210,11 @@ async function uploadFiles() {
       }
     }
 
-    status.textContent =
-      "Selesai. Berhasil: " + berhasil + " | Gagal: " + gagal;
-
+    status.textContent = "Selesai. Berhasil: " + berhasil + " | Gagal: " + gagal;
     if (berhasil > 0) {
       document.getElementById("files").value = "";
       await loadAssets();
     }
-
   } finally {
     button.disabled = false;
   }
@@ -266,20 +235,17 @@ async function loadAssets() {
 
   try {
     const response = await fetch("/api/files", {
-      headers: {
-        "x-upload-password": password
-      }
+      headers: {"x-upload-password": password}
     });
 
     const result = await response.json();
-
     if (!response.ok || !result.success) {
       throw new Error(result.error || "Gagal membaca aset.");
     }
 
     status.textContent = "Ditemukan " + result.count + " file.";
 
-    if (result.files.length === 0) {
+    if (!result.files.length) {
       list.textContent = "Belum ada file di folder uploads.";
       return;
     }
@@ -295,8 +261,7 @@ async function loadAssets() {
 
       const info = document.createElement("p");
       info.className = "muted";
-      info.textContent =
-        file.type + " • " + (file.size / 1024).toFixed(1) + " KB";
+      info.textContent = file.type + " • " + (file.size / 1024).toFixed(1) + " KB";
       item.appendChild(info);
 
       if (file.signedUrl && file.type.startsWith("image/")) {
@@ -317,12 +282,10 @@ async function loadAssets() {
 
       list.appendChild(item);
     }
-
   } catch (error) {
     status.textContent = "Gagal: " + error.message;
   }
 }
 </script>
-
 </body>
 </html>
