@@ -7,6 +7,9 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "ai": "^7.1.4",
+    "dotenv": "^18.0.10",
+    "express": "^4.21.2",
+    "formidable": "^3.5.4"
   }
 }
