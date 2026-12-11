@@ -1,12 +1,7 @@
 const formidable = require("formidable");
+const fs = require("fs");
 
-module.exports.config = {
-  api: {
-    bodyParser: false
-  }
-};
-
-module.exports = async (req, res) => {
+async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -31,26 +26,29 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "Gambar belum diunggah" });
     }
 
-    const fs = require("fs");
     const imageBuffer = fs.readFileSync(image.filepath);
 
     const uploadForm = new FormData();
     uploadForm.append(
       "file",
-      new Blob([imageBuffer], { type: image.mimetype || "image/jpeg" }),
+      new Blob([imageBuffer], {
+        type: image.mimetype || "image/jpeg"
+      }),
       image.originalFilename || "reference.jpg"
     );
 
-    const response = await fetch("https://seegen.ai/api/v1/assets/upload", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: uploadForm
-    });
+    const response = await fetch(
+      "https://seegen.ai/api/v1/assets/upload",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: uploadForm
+      }
+    );
 
     const data = await response.json();
-
     return res.status(response.status).json(data);
 
   } catch (error) {
@@ -58,5 +56,13 @@ module.exports = async (req, res) => {
       error: "Upload gambar gagal",
       detail: error.message
     });
+  }
+}
+
+module.exports = handler;
+
+module.exports.config = {
+  api: {
+    bodyParser: false
   }
 };
